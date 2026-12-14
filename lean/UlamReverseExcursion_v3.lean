@@ -83,7 +83,7 @@ def checkTree (S : List Nat) (p q B : Int) : Nat → Int → List Nat → RevPro
 
 private theorem list_contains_true_imp_mem {α : Type} [BEq α] [LawfulBEq α]
     {l : List α} {a : α} (h : l.contains a = true) : a ∈ l := by
-  exact List.elem_eq_true_iff.mp h
+  exact List.contains_iff_mem.mp h
 
 /-- Soundness of `checkTree` by structural induction on `tree` (zero `sorry`). -/
 theorem checkTree_sound
@@ -142,8 +142,9 @@ theorem checkTree_sound
         simp [delta, hxt, hD]
       have hones1 : ∀ m, m ∈ (t :: ones) → m < t + 1 ∧ x m = true := by
         intro m hm
-        rcases List.mem_cons.mp hm with rfl | hm'
-        · exact ⟨Nat.lt_succ_self t, hxt⟩
+        rcases List.mem_cons.mp hm with hmt | hm'
+        · rw [hmt]
+          exact ⟨Nat.lt_succ_self t, hxt⟩
         · exact ⟨Nat.lt_succ_of_lt (hones m hm').1, (hones m hm').2⟩
       rcases ih1 (t + 1) (D + (q - p)) (t :: ones) hD1 hD1B hones1 hc1 with ⟨s, hts, hs0, hsB⟩
       refine ⟨s, Nat.le_of_succ_le hts, hs0, ?_⟩
@@ -180,8 +181,8 @@ theorem delta_add (p q : Int) (x : Nat → Bool) (a b : Nat) :
     have hstep : a + (b + 1) = (a + b) + 1 := by omega
     rw [hstep]
     simp only [delta, ih]
-    have harg : b + a = a + b := Nat.add_comm b a
-    rw [harg]
+    have hbool : x (a + b) = x (b + a) := congrArg x (Nat.add_comm a b)
+    simp only [hbool]
     omega
 
 theorem rev_excursion_bounded
@@ -201,10 +202,10 @@ theorem rev_excursion_bounded
       cases hx0 : x 0 with
       | false =>
         have h1 : delta p q x (M + 1) = -p + delta p q (fun t => x (t + 1)) M := by
-          have := delta_add p q x 1 M
-          rw [Nat.add_comm 1 M] at this
-          simp [delta, hx0] at this
-          omega
+          have hadd := delta_add p q x 1 M
+          have h0 : delta p q x 1 = -p := by simp [delta, hx0]
+          rw [Nat.add_comm 1 M, h0] at hadd
+          exact hadd
         have hsub : delta p q (fun t => x (t + 1)) M < B :=
           ih M (Nat.lt_succ_self M) (fun t => x (t + 1)) (IsRevUlamValid_shift S x 1 hvalid)
         omega
