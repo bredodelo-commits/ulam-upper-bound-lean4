@@ -1,0 +1,54 @@
+name: Verify Lean 4 Certificates & 73/303 Record
+
+on:
+  push:
+    branches: [ main, master, principal ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-lean4:
+    name: Lean 4 Core Verification (0 Mathlib, 0 sorry)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Audit purity (zero sorry, axiom, admit, native_decide)
+        run: |
+          if grep -Eq '\b(sorry|axiom|admit|native_decide)\b' lean/UlamReverseExcursion_v3.lean; then
+            echo "ERROR: forbidden keyword found in lean/UlamReverseExcursion_v3.lean"
+            exit 1
+          fi
+          echo "Purity check PASSED (0 sorry, 0 axiom, 0 admit, 0 native_decide)."
+
+      - name: Install Lean 4 via elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain stable
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Verify lean/UlamReverseExcursion_v3.lean
+        run: |
+          lean --version
+          time lean lean/UlamReverseExcursion_v3.lean
+
+  verify-c-record:
+    name: Re-certify 73/303 Unconditional Upper Bound (C)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile and run 73/303 certification
+        run: |
+          if [ -f src/ulam_v12_tt.c ]; then
+            gcc -O3 -march=native src/ulam_v12_tt.c -o ulam_v12_tt
+            time ./ulam_v12_tt 73 303 4844
+          elif [ -f src/ulam_reverse_v11_ws.c ]; then
+            gcc -O3 -march=native -fopenmp src/ulam_reverse_v11_ws.c -o ulam_v11_ws
+            time ./ulam_v11_ws 73 303 4844
+          else
+            echo "No C certification engine found in src/."
+            exit 1
+          fi
+          
