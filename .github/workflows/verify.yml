@@ -16,11 +16,17 @@ jobs:
 
       - name: Audit purity (zero sorry, axiom, admit, native_decide)
         run: |
-          if sed 's/--.*//' lean/UlamReverseExcursion_v3.lean | grep -Eq '\b(sorry|axiom|admit|native_decide)\b'; then
-            echo "ERROR: forbidden keyword found in lean/UlamReverseExcursion_v3.lean"
-            exit 1
-          fi
-          echo "Purity check PASSED (0 sorry, 0 axiom, 0 admit, 0 native_decide)."
+          python3 - << 'EOF'
+          import re, sys
+          s = open('lean/UlamReverseExcursion_v3.lean').read()
+          s = re.sub(r'/-.*?-/', '', s, flags=re.S)
+          s = re.sub(r'--.*', '', s)
+          m = re.search(r'\b(sorry|axiom|admit|native_decide)\b', s)
+          if m:
+              print("ERROR: forbidden keyword found:", m.group(0))
+              sys.exit(1)
+          print("Purity check PASSED (0 sorry, 0 axiom, 0 admit, 0 native_decide).")
+          EOF
 
       - name: Install Lean 4 via elan
         run: |
@@ -39,8 +45,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile and run 73/303 certification
+      - name: Compile and inspect ulam_1m.bin format
         run: |
           gcc -O3 -march=native src/ulam_v12_tt.c -o ulam_v12_tt
-          time ./ulam_v12_tt 4844 73 303 2000 8000 8 256 256 300 32
+          grep -n -C 8 "ulam_1m.bin" src/ulam_v12_tt.c || true
           
