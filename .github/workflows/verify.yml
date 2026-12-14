@@ -16,7 +16,7 @@ jobs:
 
       - name: Audit purity (zero sorry, axiom, admit, native_decide)
         run: |
-          if grep -Eq '\b(sorry|axiom|admit|native_decide)\b' lean/UlamReverseExcursion_v3.lean; then
+          if sed 's/--.*//' lean/UlamReverseExcursion_v3.lean | grep -Eq '\b(sorry|axiom|admit|native_decide)\b'; then
             echo "ERROR: forbidden keyword found in lean/UlamReverseExcursion_v3.lean"
             exit 1
           fi
@@ -41,14 +41,6 @@ jobs:
 
       - name: Compile and run 73/303 certification
         run: |
-          if [ -f src/ulam_v12_tt.c ]; then
-            gcc -O3 -march=native src/ulam_v12_tt.c -o ulam_v12_tt
-            time ./ulam_v12_tt 73 303 4844
-          elif [ -f src/ulam_reverse_v11_ws.c ]; then
-            gcc -O3 -march=native -fopenmp src/ulam_reverse_v11_ws.c -o ulam_v11_ws
-            time ./ulam_v11_ws 73 303 4844
-          else
-            echo "No C certification engine found in src/."
-            exit 1
-          fi
+          gcc -O3 -march=native src/ulam_v12_tt.c -o ulam_v12_tt
+          time ./ulam_v12_tt 4844 73 303 2000 8000 8 256 256 300 32
           
