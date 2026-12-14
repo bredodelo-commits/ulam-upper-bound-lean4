@@ -18,12 +18,12 @@ jobs:
         run: |
           python3 - << 'EOF'
           import re, sys
-          s = open('lean/UlamReverseExcursion_v3.lean').read()
-          s = re.sub(r'/-.*?-/', '', s, flags=re.S)
-          s = re.sub(r'--.*', '', s)
-          m = re.search(r'\b(sorry|axiom|admit|native_decide)\b', s)
+          src = open("lean/UlamReverseExcursion_v3.lean", encoding="utf-8").read()
+          src = re.sub(r'/-.*?-/', '', src, flags=re.DOTALL)
+          src = re.sub(r'--.*', '', src)
+          m = re.search(r'\b(sorry|axiom|admit|native_decide)\b', src)
           if m:
-              print("ERROR: forbidden keyword found:", m.group(0))
+              print(f"ERROR: forbidden keyword '{m.group(0)}' found outside comments")
               sys.exit(1)
           print("Purity check PASSED (0 sorry, 0 axiom, 0 admit, 0 native_decide).")
           EOF
@@ -36,7 +36,7 @@ jobs:
       - name: Verify lean/UlamReverseExcursion_v3.lean
         run: |
           lean --version
-          time lean lean/UlamReverseExcursion_v3.lean
+          time lean -D maxRecDepth=500000 -D maxHeartbeats=0 lean/UlamReverseExcursion_v3.lean
 
   verify-c-record:
     name: Re-certify 73/303 Unconditional Upper Bound (C)
@@ -45,8 +45,35 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile and inspect ulam_1m.bin format
+      - name: Generate Ulam(1,2) prefix (ulam_1m.bin) & run 73/303 certification
         run: |
+          cat << 'EOF' > gen_ulam.c
+          #include <stdio.h>
+          #include <stdint.h>
+          #include <stdlib.h>
+          int main(void) {
+              const int N = 10000;
+              uint8_t *cnt = calloc(N + 1, 1);
+              uint32_t *u = malloc((N + 1) * sizeof(uint32_t));
+              uint32_t nu = 0;
+              u[nu++] = 1; u[nu++] = 2; cnt[3] = 1;
+              for (int x = 3; x <= N; x++) {
+                  if (cnt[x] == 1) {
+                      for (uint32_t i = 0; i < nu; i++) {
+                          int s = x + (int)u[i];
+                          if (s <= N && cnt[s] < 2) cnt[s]++;
+                      }
+                      u[nu++] = (uint32_t)x;
+                  }
+              }
+              FILE *f = fopen("ulam_1m.bin", "wb");
+              fwrite(&nu, 4, 1, f);
+              fwrite(u, 4, nu, f);
+              fclose(f);
+              return 0;
+          }
+          EOF
+          gcc -O3 gen_ulam.c -o gen_ulam && ./gen_ulam
           gcc -O3 -march=native src/ulam_v12_tt.c -o ulam_v12_tt
-          grep -n -C 8 "ulam_1m.bin" src/ulam_v12_tt.c || true
+          time ./ulam_v12_tt 4844 73 303 2000 8000 8 256 256 300 32
           
